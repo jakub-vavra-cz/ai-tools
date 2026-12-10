@@ -109,17 +109,18 @@ def _coerce_custom_field_value(
     custom = str(schema.get("custom", "")).lower()
     items = schema.get("items")
 
-    if typ == "user" or "userpicker" in custom:
-        if not raw:
-            return None
-        return user_account_ref_from_email(client, raw, err)
-
+    # array must be checked first: "userpicker" in custom also matches multiuserpicker
     if typ == "array":
         if items == "user" or (isinstance(items, str) and "user" in items.lower()):
             if not raw:
                 return None
             return user_account_ref_list_from_email(client, raw, err)
         return raw
+
+    if typ == "user" or "userpicker" in custom:
+        if not raw:
+            return None
+        return user_account_ref_from_email(client, raw, err)
 
     if (
         typ == "option"
