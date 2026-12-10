@@ -7,19 +7,19 @@ import re
 import sys
 from typing import Any, TextIO
 
+from jira_cli import sprint_cache
 from jira_cli.api import (
-    JiraClient,
     JiraApiError,
+    JiraClient,
     description_plain_text_to_adf,
     print_jira_api_error,
     project_key_from_issue,
     user_account_ref_from_email,
     user_account_ref_list_from_email,
 )
-from jira_cli import sprint_cache
+from jira_cli.commands.show_issue import _fields_description_to_plain_text
 from jira_cli.config import Settings
 from jira_cli.custom_fields import find_custom_field_id_by_exact_display_name
-from jira_cli.commands.show_issue import _fields_description_to_plain_text
 
 _STORY_POINTS_LABEL = "Story Points"
 
@@ -866,7 +866,7 @@ def run_edit_field_specs(
 
     flds = issue.get("fields") or {}
     batch: dict[str, Any] = {}
-    print("", file=err)
+    print(file=err)
     for _key_query, raw_value, fdef in resolved:
         fid = str(fdef.get("id") or "")
         fname = str(fdef.get("name") or fid)
