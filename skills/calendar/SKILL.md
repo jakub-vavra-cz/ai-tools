@@ -68,7 +68,7 @@ attendee's status is noise for this digest.
 
 | `Attendee Details` value | bucket |
 |---|---|
-| `accepted` | **Accepted*http://localhost:14321/callback?code=s-1CzmqaDxi7PYwTvBmSZak12_eiouAGAg3txQg4gj4&state=qH6NyGIevXw2YNmneRyX5Q* |
+| `accepted` | **Accepted** |
 | `tentative` | **Tentative** |
 | `needsAction` | **Unanswered** |
 | `declined` | dropped (count it in the footer) |
