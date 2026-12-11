@@ -40,7 +40,10 @@ TZ=Europe/Prague date '+%Y-%m-%d %H:%M %A'
 ```
 
 - today: `time_min` = now if the user asks "what's left today", else local midnight
-- tomorrow: `time_max` = midnight **after** tomorrow (exclusive end)
+- tomorrow: the **next weekday**, never the literal next calendar day — Friday resolves
+  to Monday, and a Sat/Sun query also resolves to Monday; an explicitly named date
+  (e.g. "Saturday") is taken literally
+- `time_max` = midnight **after** tomorrow as defined above (exclusive end)
 - build RFC3339 with an explicit `+01:00` / `+02:00` offset; never omit the offset
 
 ## Step 2 — fetch
@@ -65,7 +68,7 @@ attendee's status is noise for this digest.
 
 | `Attendee Details` value | bucket |
 |---|---|
-| `accepted` | **Accepted** |
+| `accepted` | **Accepted*http://localhost:14321/callback?code=s-1CzmqaDxi7PYwTvBmSZak12_eiouAGAg3txQg4gj4&state=qH6NyGIevXw2YNmneRyX5Q* |
 | `tentative` | **Tentative** |
 | `needsAction` | **Unanswered** |
 | `declined` | dropped (count it in the footer) |
@@ -113,7 +116,7 @@ Tentative
 Unanswered
   15:15–15:30  Sprint review — organizer, no response yet
 
-Tomorrow — Sat 2026-12-12
+Tomorrow — Mon 2026-12-14
   no meetings
 
 Slack sync
