@@ -383,8 +383,10 @@ def _resolve_upstream_ref(
 
 def _commit_merged_upstream(main_clone: Path, commit: str, upstream_ref: str) -> tuple[bool, str, dict]:
     """
-    True if ``commit`` is an ancestor of upstream_ref or all patches are
-    cherry-equivalent already in upstream (``git cherry`` has no ``+`` lines).
+    True if ``commit`` is an ancestor of upstream_ref, all patches are
+    cherry-equivalent already in upstream (``git cherry`` has no ``+`` lines),
+    or every pending commit's subject also exists in upstream history
+    (web-GUI rebase rewrote the hashes without changing the messages).
     """
     details: dict = {"upstream_ref": upstream_ref, "commit": commit}
     ancestor = _run(
@@ -406,8 +408,46 @@ def _commit_merged_upstream(main_clone: Path, commit: str, upstream_ref: str) ->
     if not pending:
         details["merge_status"] = "cherry"
         return True, "cherry", details
+
+    subject_matches = _subjects_in_upstream(main_clone, pending, upstream_ref)
+    if subject_matches is not None and len(subject_matches) == len(pending):
+        # shortcut: exact subject match can false-positive on duplicate subjects
+        # and misses squashed commits; upgrade to forges' MR API if that bites
+        details["subject_matches"] = subject_matches
+        details["merge_status"] = "subject"
+        return True, "subject", details
     details["merge_status"] = "not_merged"
+    if subject_matches is not None:
+        details["subject_matches"] = subject_matches
     return False, "not_merged", details
+
+
+def _subjects_in_upstream(
+    main_clone: Path, pending_shas: list[str], upstream_ref: str
+) -> dict[str, str] | None:
+    """Map pending commit subject -> upstream sha for exact subject matches.
+
+    None when the lookup itself failed; a (possibly partial) dict otherwise.
+    """
+    log = _run(main_clone, ["git", "log", "--format=%H%x00%s", upstream_ref])
+    if not log.ok:
+        return None
+    upstream_subjects: dict[str, str] = {}
+    for line in log.stdout.splitlines():
+        sha, _, subject = line.partition("\x00")
+        if subject:
+            upstream_subjects.setdefault(subject, sha)
+
+    matches: dict[str, str] = {}
+    for entry in pending_shas:
+        sha = entry[2:].strip()
+        subj = _run(main_clone, ["git", "log", "-1", "--format=%s", sha])
+        if not subj.ok:
+            return None
+        subject = subj.stdout.strip()
+        if subject and subject in upstream_subjects:
+            matches[subject] = upstream_subjects[subject]
+    return matches
 
 
 def _status_porcelain(cwd: Path) -> GitResult:
@@ -426,9 +466,10 @@ def cleanup_worktree(
     already present upstream.
 
     Merge check uses ``upstream/RHELX.Y`` for branches named ``RHELX.Y_<topic>``,
-    otherwise ``upstream/<default_branch>`` (exact ancestor or cherry-equivalent).
-    Warns and stops on uncommitted changes unless ``force`` is True (force does
-    not skip the merge check).
+    otherwise ``upstream/<default_branch>`` (exact ancestor, cherry-equivalent,
+    or subject match for hashes rewritten by a web-GUI rebase). Warns and stops
+    on uncommitted changes unless ``force`` is True (force does not skip the
+    merge check).
     """
     base, main_clone = default_paths(cfg)
     branch = branch.strip()

@@ -112,7 +112,8 @@ def main() -> None:
     ) -> dict[str, Any]:
         """
         Remove a topic worktree and delete ``branch`` on the fork when the work is
-        already merged into upstream (exact ancestor or cherry-equivalent).
+        already merged into upstream (exact ancestor, cherry-equivalent, or
+        subject match when a web-GUI rebase rewrote the hashes).
 
         Fetches remotes first. ``RHELX.Y_<topic>`` branches are checked against
         ``upstream/RHELX.Y``; other branches use the repo default upstream branch.

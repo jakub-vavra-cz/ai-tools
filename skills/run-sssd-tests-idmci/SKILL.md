@@ -6,8 +6,9 @@ description: >-
   flags). SSSD system-test (pytest-mh) metadata must be based on the bundled
   ../create-idmci-metadata/pytest-mh-full-env.yaml template — never bend old-type
   metadata with post-hoc pytest-mh.yaml rewrite scripts. For provider: aws, requires
-  a valid Kerberos TGT and `aws-saml.py --region=us-east-2 --role 099686300931-poweruser
-  --sessionduration 14400` before provision. Prefer `~/git/<fork>/...` paths in metadata
+  a valid Kerberos TGT and `aws-saml.py --region=us-east-2 --target-role 099686300931-idmcilteuser
+  --session-duration 14400` before provision (the former `099686300931-poweruser` role is gone
+  from the SAML assertion; `idmcilteuser` is the LTE role). Prefer `~/git/<fork>/...` paths in metadata
   for local WIP (no sync); `sync-twd-tests` only when metadata still points at init
   clones (`../sssd/...`). Uses `clean-twd` on test re-runs only,
   `te-test-summary` for the pytest short summary, `jenkins-to-testrun` for Jenkins
@@ -237,7 +238,7 @@ mkdir -p ~/git/@TESTRUNS/<campaign>/twd
 # (init clones ../sssd, ../sssd-ci-containers can be ignored). Only use
 # sync-twd-tests when metadata still references ../sssd/... clone paths.
 # If metadata uses provider: aws — ensure valid Kerberos TGT, then:
-#   aws-saml.py --region=us-east-2 --role 099686300931-poweruser --sessionduration 14400
+#   aws-saml.py --region=us-east-2 --target-role 099686300931-idmcilteuser --session-duration 14400
 
 cd ~/git/@TESTRUNS/<campaign>/twd
 te --upto prep metadata.yaml         # provision: init → allocate cloud VMs → prep SUTs
@@ -290,10 +291,11 @@ When job metadata uses **`provider: aws`** (in `domains` / mrack config), provis
 2. **Assume the AWS role via SAML** — run:
 
 ```bash
-aws-saml.py --region=us-east-2 --role 099686300931-poweruser --sessionduration 14400
+aws-saml.py --region=us-east-2 --target-role 099686300931-idmcilteuser --session-duration 14400
 ```
 
 That writes short-lived AWS credentials (valid for the given session duration, here 4 hours). Re-run `aws-saml.py` if credentials expire mid-campaign.
+The CLI takes `--target-role` / `--session-duration`; the role `099686300931-poweruser` no longer appears in the SAML assertion — `099686300931-idmcilteuser` is the QE IdM-CI/LTE role that can provision EC2 (qualify with `aws sts get-caller-identity`, below).
 3. **Verify identity** — confirm credentials work before provision:
 
 ```bash
@@ -603,7 +605,7 @@ For @TESTRUNS campaigns, ensure **`twd/AGENT-HANDOFF.md`** reflects the latest p
 
 ## Order of operations
 
-1. **@TESTRUNS?** — If multihost / campaign context applies: ensure `~/git/@TESTRUNS/<campaign>/twd/metadata.yaml` exists (create or edit per [job metadata basics](${DOCS_IDMCI_URL}/user_docs/guide.html#_job_metadata_basics); SSSD system tests derive from the bundled `create-idmci-metadata/pytest-mh-full-env.yaml` template, never from merge-script-patched old metadata). **Create or read `twd/AGENT-HANDOFF.md`** — if **Provisioned at** is older than ~8 hours, re-provision (`te --upto prep`) instead of debugging stale inventory. If metadata uses **`provider: aws`**, confirm a valid Kerberos TGT and run `aws-saml.py --region=us-east-2 --role 099686300931-poweruser --sessionduration 14400` before provision. Create/reuse tmux session `<campaign>` and record it in the handoff. Provision with `te --upto prep metadata.yaml` (inside tmux) if hosts are not up; record provision date/time in the handoff. Diagnose prior runs with **`te-test-summary`**, then junit/logs; update failed tests in the handoff.
+1. **@TESTRUNS?** — If multihost / campaign context applies: ensure `~/git/@TESTRUNS/<campaign>/twd/metadata.yaml` exists (create or edit per [job metadata basics](${DOCS_IDMCI_URL}/user_docs/guide.html#_job_metadata_basics); SSSD system tests derive from the bundled `create-idmci-metadata/pytest-mh-full-env.yaml` template, never from merge-script-patched old metadata). **Create or read `twd/AGENT-HANDOFF.md`** — if **Provisioned at** is older than ~8 hours, re-provision (`te --upto prep`) instead of debugging stale inventory. If metadata uses **`provider: aws`**, confirm a valid Kerberos TGT and run `aws-saml.py --region=us-east-2 --target-role 099686300931-idmcilteuser --session-duration 14400` before provision. Create/reuse tmux session `<campaign>` and record it in the handoff. Provision with `te --upto prep metadata.yaml` (inside tmux) if hosts are not up; record provision date/time in the handoff. Diagnose prior runs with **`te-test-summary`**, then junit/logs; update failed tests in the handoff.
 2. **Discover** other test entry points (in-repo, then CI).
 3. **Scope** to the user’s change or named test.
 4. **Prepare** — venv, build dir, AWS creds when needed, `te --upto prep` (cloud provision), or local containers as required.
