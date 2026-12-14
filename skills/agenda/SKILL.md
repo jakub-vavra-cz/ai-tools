@@ -1,16 +1,11 @@
 ---
 name: agenda
-description: >-
-  Builds a daily work agenda: last workday repo/file activity via worklog MCP
-  `worklog_workspace_activity`, review-requested PR/MR queues via git-stats MCP
-  `git_stats_reviews`, and unfinished Jira sprint tickets via jira-cli MCP `jira_agenda`. Use when the user asks
-  for an agenda, morning standup prep, what they worked on yesterday, pending reviews,
-  or current sprint tickets.
+description: "Daily agenda: activity, reviews, sprint tickets, calendar."
 ---
 
 # Agenda
 
-Produce a concise daily agenda in three sections. Run all data-gathering steps **in parallel** where possible, then assemble the report.
+
 
 **No subagents:** call every MCP tool directly in this conversation — "in parallel" means issuing the independent tool calls together in one message. Do **not** delegate any part of this skill to subagents or background agents (Task tool); spawning a subagent is slower than running the calls directly.
 
@@ -21,7 +16,11 @@ Resolve `${GITLAB_HOST}`, `${JENKINS_URL}`, `${DOCS_IDMCI_URL}`, and other Scope
 hosts from `~/git/ai-tools.env` (see [ai-tools README](../../README.md#internal-hostnames-gitai-toolsenvironment)).
 Do not invent or hardcode internal hostnames in commands or tracked files.
 
-Related skills: [jira-cli-mcp](../jira-cli-mcp/SKILL.md), [review-changes](../review-changes/SKILL.md).
+Related skills: [jira-cli-mcp](../jira-cli-mcp/SKILL.md), [review-changes](../review-changes/SKILL.md), [calendar](../calendar/SKILL.md).
+
+Builds a daily work agenda from: last workday repo/file activity via worklog MCP `worklog_workspace_activity`, review-requested PR/MR queues via git-stats MCP `git_stats_reviews`, unfinished Jira sprint tickets via jira-cli MCP `jira_agenda`, and — when the google-workspace MCP server is connected — today's calendar events via `get_events`. Use when the user asks for an agenda, morning standup prep, what they worked on yesterday, pending reviews, or current sprint tickets.
+
+Produce a concise daily agenda in four sections (the fourth only when google-workspace MCP is connected). Run all data-gathering steps **in parallel** where possible, then assemble the report.
 
 ---
 
@@ -166,6 +165,32 @@ Per ticket, include summary; add status for non–In Progress items; add `my_rol
 
 ---
 
+## 4. Calendar — today's events (only if google-workspace MCP is available)
+
+First check availability: `manage_connections(action="status", query="google")` (or `tool_search` for a `google_workspace` tool). If the **google-workspace** MCP server is not connected, skip this section entirely — say so in one line at most, and do not fail the agenda over it. If it is connected, fetch today's meetings with MCP tool **`mcp__google_workspace__get_events`**:
+
+```json
+{
+  "calendar_id": "primary",
+  "time_min": "<today 00:00 Europe/Prague, RFC3339 with explicit +01:00/+02:00 offset>",
+  "time_max": "<tomorrow 00:00 Europe/Prague, exclusive>",
+  "detailed": true,
+  "single_events": true,
+  "max_results": 50
+}
+```
+
+Resolve "today" via `TZ=Europe/Prague date` — never hardcode dates. For the full filtering, RSVP, and standup-special-case rules, follow the **calendar** skill ([calendar/SKILL.md](../calendar/SKILL.md)); the summary here is the minimum:
+
+- Pull only the `jvavra@redhat.com` line from `Attendee Details`; bucket events into **Accepted / Tentative / Unanswered**; drop `declined` (count it in the footer).
+- Drop noise with a one-line footer count: `workingLocation` (e.g. "Home"), titles containing **Lunch**, `outOfOffice` (afternoon ones especially), `focusTime` (mention total focus hours in the footer), `cancelled`. All-day events with no time are never meetings.
+- `Google meet online [Standup] SSSD Core` is the team's Slack offline sync, not a meeting — list it separately as "post update in #rhel-idm-sssd-core".
+- Print times as local `HH:MM–HH:MM` Europe/Prague, 24h; the explicit API offset is authoritative over a returned `Europe/Vienna` zone name. This skill only **reads** — never accept/decline/reschedule as part of the agenda.
+
+In the report, keep this section to a compact digest: one line per meeting (time, title, organizer or meet link), no attendee lists or descriptions.
+
+---
+
 ## Report template
 
 Use this structure:
@@ -183,6 +208,18 @@ Use this structure:
 - [owner/repo#M](url) — title — review done (changes_requested) `Changes requested`
 ### GitLab
 - [group/project!N](url) — title — **review todo** `bug`
+
+## Today's calendar
+Accepted
+  14:00–14:30  Weekly sync — organizer, meet link
+Tentative
+  —
+Unanswered
+  15:15–15:30  Sprint review — no response yet
+Slack sync
+  15:15  SSSD Core standup → post update in #rhel-idm-sssd-core
+
+(omit the whole section when google-workspace MCP is not connected)
 
 ## Sprint: <sprint name> (<sprint id>) [<board_name>]
 ### In Progress
@@ -207,5 +244,6 @@ Agenda progress:
 - [ ] worklog_workspace_activity fetched
 - [ ] git_stats_reviews fetched
 - [ ] jira_agenda fetched (sprint + tickets)
+- [ ] google-workspace availability checked; get_events fetched when connected
 - [ ] Report assembled
 ```
