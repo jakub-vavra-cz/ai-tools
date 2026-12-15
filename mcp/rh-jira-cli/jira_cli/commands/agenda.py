@@ -22,7 +22,7 @@ from jira_cli.jql import jql_quote
 from jira_cli.sprint_listing import fetch_project_sprint_rows
 
 DEFAULT_SPRINT_PROJECT = "IDM"
-DEFAULT_SPRINT_PATTERN = "*IDM-SSSD-CORE*"
+DEFAULT_SPRINT_PATTERN = "*-IDM-SSSD-cor-S*"
 DEFAULT_PREFERRED_BOARD = "rhel-idm-sssd-core"
 _IN_PROGRESS_STATUS = "In Progress"
 

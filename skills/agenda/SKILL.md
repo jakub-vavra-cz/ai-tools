@@ -85,7 +85,7 @@ One call returns open GitHub PRs and GitLab MRs where you are a reviewer, includ
 }
 ```
 
-Defaults: both `github` and `gitlab`; `github_limit` 20; `gitlab_limit` 30; `gitlab_host` `${GITLAB_HOST}`; drafts excluded from GitLab `items` (listed under `drafts` instead).
+Defaults: both `github` and `gitlab`; `github_limit` 20; `gitlab_limit` 30; `gitlab_host` `${GITLAB_HOST}`; drafts excluded from GitLab `items` (listed under `drafts` instead). The response also carries the GitHub-only `waiting_review` section: team PRs labelled `Waiting for review` with no reviewer assigned (per-repo label rules from `GIT_STATS_WAITING_REVIEW`; defaults: `SSSD/sssd` = `Tests` + `Waiting for review`, `SSSD/sssd-test-framework` and `SSSD/sssd-ci-containers` = `Waiting for review`).
 
 Optional overrides:
 
@@ -106,6 +106,7 @@ Do **not** run `gh search prs` or `glab api` for this section — `git_stats_rev
 |-------|-----|
 | `github.review_requested.items[]` | GitHub PRs — `ref`, `title`, `url`, `updated_at`, `labels`, `my_review`, `my_review_done` |
 | `gitlab.review_requested.items[]` | GitLab MRs (non-draft), same fields |
+| `github.waiting_review.items[]` | GitHub-only: open PRs matching a repo's label rules with **no reviewer assigned** — `ref`, `title`, `url`, `updated_at`, `labels` (no `my_review`); `gitlab.waiting_review` is always an empty stub |
 | `items[].labels` | Label names (may be empty) |
 | `items[].my_review` | `pending`, `approved`, `changes_requested`, `commented`, `reviewed`; absent when unknown (repo-scan/REST fallback) |
 | `items[].my_review_done` | `true` = you already submitted a verdict; `false` = still to do (incl. re-requested after a verdict) |
@@ -119,6 +120,8 @@ If top-level `ok: false`, report the `error` string and continue with Jira.
 ### Present in the report
 
 Split **GitHub** and **GitLab** subsections. Per item: `[ref](url) — title`, then ` — **review todo**` / ` — review done (<my_review>)` from `my_review_done` / `my_review` (omit the marker when `my_review` is absent), then labels as `` `label` `` tags when non-empty. Pending items come first (the tool already orders them). Say "None" when a host's `items` is empty. Mention GitLab `drafts` only when there are no non-draft MRs (or when the user asked for drafts).
+
+Under the **GitHub** subsection, add a **Waiting for review (no reviewer)** block listing `github.waiting_review.items[]` the same way (no review-todo/done markers — these PRs have no reviewer yet). Say "None" when empty.
 
 For a fuller queue (authored PRs with changes requested / no reviewer), use `git_stats` with all categories instead.
 
@@ -138,7 +141,7 @@ One call resolves the active SSSD sprint, lists your unfinished issues, partitio
 }
 ```
 
-Defaults (override only when the user asks): `sprint_pattern` `*IDM-SSSD-CORE*`, `sprint_project` `IDM`, `preferred_board` `rhel-idm-sssd-core`, `max_results` 50.
+Defaults (override only when the user asks): `sprint_pattern` `*-IDM-SSSD-cor-S*`, `sprint_project` `IDM`, `preferred_board` `rhel-idm-sssd-core`, `max_results` 50.
 
 Optional overrides: `sprint` (id or name), `sprint_pattern`, `sprint_project`, `preferred_board`, `show_story_points`.
 
@@ -206,6 +209,8 @@ Use this structure:
 ### GitHub
 - [owner/repo#N](url) — title — **review todo** `Tests` `no-backport`
 - [owner/repo#M](url) — title — review done (changes_requested) `Changes requested`
+Waiting for review (no reviewer)
+- [SSSD/sssd#K](url) — title `Tests` `Waiting for review`
 ### GitLab
 - [group/project!N](url) — title — **review todo** `bug`
 
