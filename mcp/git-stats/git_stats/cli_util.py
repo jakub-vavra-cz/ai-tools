@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -10,6 +11,11 @@ from pathlib import Path
 from typing import Any, Sequence
 
 SUBPROCESS_TIMEOUT = 30
+
+# gh requires an explicit field list after --json. Valid for both
+# `gh search prs` and `gh pr list` ("repository" is search-only and
+# call sites that need it pass json_fields explicitly).
+GH_JSON_FIELDS = "number,title,url,updatedAt,isDraft,state,labels"
 
 
 @dataclass
@@ -86,24 +92,37 @@ def run_json_cmd(
     cwd: Path | None = None,
     json_fields: str | None = None,
 ) -> tuple[CliResult, Any | None]:
-    flags = ("--json",)
-    if json_fields:
-        for flag in flags:
-            result = run_cmd([*base_args, flag, json_fields], cwd=cwd)
-            if result.ok:
-                parsed = parse_json_stdout(result)
-                if parsed is not None:
-                    return result, parsed
-        result = run_cmd([*base_args, "--output", "json"], cwd=cwd)
-        if result.ok:
-            return result, parse_json_stdout(result)
-        return result, None
+    """Run a gh/glab command with a JSON-output flag and parse stdout.
 
-    for flag in flags:
-        result = run_cmd([*base_args, flag], cwd=cwd)
-        if result.ok:
-            parsed = parse_json_stdout(result)
-            if parsed is not None:
-                return result, parsed
-    result = run_cmd([*base_args, "--output", "json"], cwd=cwd)
-    return result, parse_json_stdout(result) if result.ok else None
+    gh only supports ``--json <fields>``; the glab-style ``--output json``
+    fallback must not be attempted for gh (it fails with "unknown flag" and
+    masks the real error, e.g. missing auth). glab keeps both styles to
+    tolerate version differences. When every attempt fails, gh reports the
+    first (only) failure; glab reports the last attempt, since
+    ``--output json`` is the modern style and earlier attempts only fail
+    on unsupported flags.
+    """
+    cli = os.path.basename(str(base_args[0])) if base_args else ""
+    attempts: list[list[str]] = []
+    if cli == "gh":
+        attempts.append([*base_args, "--json", json_fields or GH_JSON_FIELDS])
+    else:
+        if json_fields:
+            attempts.append([*base_args, "--json", json_fields])
+        else:
+            attempts.append([*base_args, "--json"])
+        attempts.append([*base_args, "--output", "json"])
+
+    first_failure: CliResult | None = None
+    last_failure: CliResult | None = None
+    for args in attempts:
+        result = run_cmd(args, cwd=cwd)
+        parsed = parse_json_stdout(result) if result.ok else None
+        if result.ok and parsed is not None:
+            return result, parsed
+        if first_failure is None:
+            first_failure = result
+        last_failure = result
+    if cli == "gh":
+        return first_failure or run_cmd(list(base_args), cwd=cwd), None
+    return last_failure or run_cmd(list(base_args), cwd=cwd), None
